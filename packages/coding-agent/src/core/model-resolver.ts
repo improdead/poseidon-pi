@@ -585,6 +585,12 @@ export async function findInitialModel(options: {
 	const availableModels = [...modelRuntime.getAvailableSnapshot()];
 
 	if (availableModels.length > 0) {
+		// Prefer Trident Poseidon by default when configured.
+		const poseidonMatch = availableModels.find((m) => m.provider === "poseidon");
+		if (poseidonMatch) {
+			return { model: poseidonMatch, thinkingLevel: "low", fallbackMessage: undefined };
+		}
+
 		// Try to find a default model from known providers
 		for (const provider of Object.keys(defaultModelPerProvider) as KnownProvider[]) {
 			const defaultId = defaultModelPerProvider[provider];

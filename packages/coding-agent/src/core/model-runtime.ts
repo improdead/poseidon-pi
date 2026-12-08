@@ -72,6 +72,7 @@ import { operationSignal, raceWithAbortSignal } from "../utils/abort.ts";
 import { AuthStorage as DefaultAuthStorage } from "./auth-storage.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.ts";
+import { createPoseidonProvider, POSEIDON_PROVIDER_ID } from "./poseidon-provider.ts";
 import {
 	type AuthStatus,
 	type CompatibilityRequestConfig,
@@ -226,19 +227,25 @@ export class ModelRuntime implements Models {
 				? new FileModelsStore(options.modelsStorePath ?? join(dirname(modelsPath), "models-store.json"))
 				: new InMemoryCodingAgentModelsStore());
 		const builtinModelDataGeneratedAt = builtinProviderCatalog.getBuiltinModelDataGeneratedAt();
-		const providers = builtinProviderCatalog.builtinProviders().map((provider) => {
-			if (provider.id === "radius") return provider;
-			// OpenRouter narrows the catalog to the models, limits and prices of the user's key.
-			if (provider.id === "openrouter") {
-				return withPersonalizedCatalog(
-					provider,
-					personalizeOpenRouterCatalog,
-					options.catalogBaseUrl,
-					builtinModelDataGeneratedAt,
-				);
-			}
-			return withRemoteCatalog(provider, options.catalogBaseUrl, builtinModelDataGeneratedAt);
-		});
+		const providers = [
+			createPoseidonProvider(),
+			...builtinProviderCatalog
+				.builtinProviders()
+				.filter((provider) => provider.id !== POSEIDON_PROVIDER_ID)
+				.map((provider) => {
+					if (provider.id === "radius") return provider;
+					// OpenRouter narrows the catalog to the models, limits and prices of the user's key.
+					if (provider.id === "openrouter") {
+						return withPersonalizedCatalog(
+							provider,
+							personalizeOpenRouterCatalog,
+							options.catalogBaseUrl,
+							builtinModelDataGeneratedAt,
+						);
+					}
+					return withRemoteCatalog(provider, options.catalogBaseUrl, builtinModelDataGeneratedAt);
+				}),
+		];
 		const runtime = new ModelRuntime(
 			credentials,
 			config,
